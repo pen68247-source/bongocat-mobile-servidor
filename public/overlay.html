@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BongoCat Mobile Overlay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent;
+    overflow: hidden;
+  }
+  .stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    max-width: 100%;
+    max-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .frame {
+    position: relative;
+    width: min(100vw, calc(100vh * 612 / 354));
+    aspect-ratio: 612 / 354;
+    overflow: hidden;
+    background: transparent;
+  }
+  .layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  #custom-bg-wrap {
+    position: absolute; inset: 0; z-index: 0; overflow: hidden; display: none;
+  }
+  #custom-bg-img {
+    position: absolute; left: 50%; top: 50%;
+    width: 100%; height: 100%; object-fit: cover;
+    transform-origin: center center;
+  }
+  #l-bg { z-index: 1; }
+  #l-cat-idle { z-index: 2; }
+  #l-cat-active { z-index: 2; opacity: 0; }
+  #l-mouse-tint { z-index: 3; opacity: 0; }
+  #l-key-tint { z-index: 4; opacity: 0; }
+  #l-key-paw { z-index: 5; opacity: 0; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="frame">
+      <div id="custom-bg-wrap"><img id="custom-bg-img" alt=""></div>
+      <img id="l-bg" class="layer" src="/sprites/background.png" alt="">
+      <img id="l-cat-idle" class="layer" src="/sprites/cover.png" alt="">
+      <img id="l-cat-active" class="layer" src="/sprites/catActive.png" alt="">
+      <canvas id="l-mouse-tint" class="layer" width="612" height="354"></canvas>
+      <canvas id="l-key-tint" class="layer" width="612" height="354"></canvas>
+      <img id="l-key-paw" class="layer" alt="">
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    const room = (parts[parts.length - 1] || "").toUpperCase();
+    const qs = new URLSearchParams(window.location.search);
+    let clickColor = qs.get("color") || "#0ea5e9";
+
+    const KEY_TO_FILE = {
+      W: "left-keys/KeyW.png", A: "left-keys/KeyA.png", S: "left-keys/KeyS.png", D: "left-keys/KeyD.png",
+      B: "left-keys/KeyB.png", C: "left-keys/KeyC.png", E: "left-keys/KeyE.png", F: "left-keys/KeyF.png",
+      G: "left-keys/KeyG.png", H: "left-keys/KeyH.png", I: "left-keys/KeyI.png", J: "left-keys/KeyJ.png",
+      K: "left-keys/KeyK.png", L: "left-keys/KeyL.png", M: "left-keys/KeyM.png", N: "left-keys/KeyN.png",
+      O: "left-keys/KeyO.png", P: "left-keys/KeyP.png", Q: "left-keys/KeyQ.png", R: "left-keys/KeyR.png",
+      T: "left-keys/KeyT.png", U: "left-keys/KeyU.png", V: "left-keys/KeyV.png", X: "left-keys/KeyX.png",
+      Y: "left-keys/KeyY.png", Z: "left-keys/KeyZ.png",
+      "0": "left-keys/Num0.png", "1": "left-keys/Num1.png", "2": "left-keys/Num2.png", "3": "left-keys/Num3.png",
+      "4": "left-keys/Num4.png", "5": "left-keys/Num5.png", "6": "left-keys/Num6.png", "7": "left-keys/Num7.png",
+      "8": "left-keys/Num8.png", "9": "left-keys/Num9.png",
+      SPACE: "left-keys/Space.png",
+      SHIFT: "left-keys/Shift.png",
+      CTRL: "left-keys/Control.png",
+      ALT: "left-keys/Alt.png",
+      TAB: "left-keys/Tab.png",
+      CAPS: "left-keys/CapsLock.png",
+      ENTER: "left-keys/Return.png",
+      ESC: "left-keys/Escape.png",
+      BACKSPACE: "left-keys/Backspace.png",
+      DELETE: "left-keys/Delete.png",
+      BACKQUOTE: "left-keys/BackQuote.png",
+      SLASH: "left-keys/Slash.png",
+      UP: "right-keys/UpArrow.png",
+      DOWN: "right-keys/DownArrow.png",
+      LEFT: "right-keys/LeftArrow.png",
+      RIGHT: "right-keys/RightArrow.png"
+    };
+
+    const catIdle = document.getElementById("l-cat-idle");
+    const catActive = document.getElementById("l-cat-active");
+    const pawImg = document.getElementById("l-key-paw");
+    const kCanvas = document.getElementById("l-key-tint");
+    const kctx = kCanvas.getContext("2d");
+    const mCanvas = document.getElementById("l-mouse-tint");
+    const mctx = mCanvas.getContext("2d");
+
+    const mLeftImg = new Image(); mLeftImg.src = "/sprites/mouseLeftMask.png";
+    const mRightImg = new Image(); mRightImg.src = "/sprites/mouseRightMask.png";
+    const maskCache = new Map();
+
+    function applyCustomBg(bg) {
+      const wrap = document.getElementById("custom-bg-wrap");
+      const img = document.getElementById("custom-bg-img");
+      if (bg && bg.dataUrl) {
+        img.src = bg.dataUrl;
+        img.style.transform = `translate(-50%, -50%) translate(${bg.x || 0}px, ${bg.y || 0}px) scale(${bg.scale || 1})`;
+        wrap.style.display = "block";
+      } else {
+        wrap.style.display = "none";
+        img.removeAttribute("src");
+      }
+    }
+
+    function drawTintFromSprite(src, color, ctx) {
+      if (maskCache.has(src)) {
+        const mask = maskCache.get(src);
+        ctx.clearRect(0, 0, 612, 354);
+        ctx.drawImage(mask, 0, 0, 612, 354);
+        ctx.globalCompositeOperation = "source-in";
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 612, 354);
+        ctx.globalCompositeOperation = "source-over";
+        return;
+      }
+      const im = new Image();
+      im.onload = () => {
+        const off = document.createElement("canvas");
+        off.width = 612; off.height = 354;
+        const octx = off.getContext("2d");
+        octx.drawImage(im, 0, 0, 612, 354);
+        const id = octx.getImageData(0, 0, 612, 354);
+        const d = id.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const a = d[i + 3];
+          const max = Math.max(d[i], d[i + 1], d[i + 2]);
+          const min = Math.min(d[i], d[i + 1], d[i + 2]);
+          if (a > 20 && (max - min) > 30) {
+            d[i] = 255; d[i + 1] = 255; d[i + 2] = 255; d[i + 3] = a;
+          } else {
+            d[i + 3] = 0;
+          }
+        }
+        octx.putImageData(id, 0, 0);
+        maskCache.set(src, off);
+        drawTintFromSprite(src, color, ctx);
+      };
+      im.src = src;
+    }
+
+    function keyDown(rawKey) {
+      const k = String(rawKey || "").toUpperCase();
+      const rel = KEY_TO_FILE[k];
+      if (!rel) return;
+      const src = "/sprites/" + rel;
+      pawImg.src = src;
+      pawImg.style.opacity = "1";
+      drawTintFromSprite(src, clickColor, kctx);
+      kCanvas.style.opacity = "1";
+      catIdle.style.opacity = "0";
+      catActive.style.opacity = "1";
+    }
+
+    function keyUp() {
+      pawImg.style.opacity = "0";
+      kCanvas.style.opacity = "0";
+      catIdle.style.opacity = "1";
+      catActive.style.opacity = "0";
+    }
+
+    function mouseDown(btn) {
+      const isRight = String(btn).toLowerCase().includes("right");
+      const img = isRight ? mRightImg : mLeftImg;
+      const draw = () => {
+        mctx.clearRect(0, 0, 612, 354);
+        mctx.globalCompositeOperation = "source-over";
+        mctx.drawImage(img, 0, 0, 612, 354);
+        mctx.globalCompositeOperation = "source-in";
+        mctx.fillStyle = clickColor;
+        mctx.fillRect(0, 0, 612, 354);
+        mctx.globalCompositeOperation = "source-over";
+        mCanvas.style.opacity = "0.92";
+      };
+      if (img.complete) draw();
+      else img.onload = draw;
+    }
+
+    function mouseUp() {
+      mCanvas.style.opacity = "0";
+    }
+
+    const socket = io({ transports: ["websocket", "polling"] });
+    socket.on("connect", () => {
+      if (room) socket.emit("join_room", room);
+    });
+    socket.on("config_update", (cfg) => {
+      if (cfg && cfg.color) clickColor = cfg.color;
+      if (cfg && cfg.customBg !== undefined) applyCustomBg(cfg.customBg);
+    });
+    socket.on("key_down", (p) => p && keyDown(p.key));
+    socket.on("key_up", () => keyUp());
+    socket.on("mouse_down", (p) => p && mouseDown(p.button));
+    socket.on("mouse_up", () => mouseUp());
+  </script>
+</body>
+</html>
