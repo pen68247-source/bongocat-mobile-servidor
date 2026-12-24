@@ -61,7 +61,12 @@
       <img id="l-cat-active" class="layer" src="/sprites/catActive.png" alt="">
       <canvas id="l-mouse-tint" class="layer" width="612" height="354"></canvas>
       <canvas id="l-key-tint" class="layer" width="612" height="354"></canvas>
+      <img id="l-custom-kb" class="layer" alt="" style="z-index:2;display:none;">
+      <img id="l-custom-mouse" class="layer" alt="" style="z-index:2;display:none;">
       <img id="l-key-paw" class="layer" alt="">
+      <div id="acc-wrap" style="position:absolute;inset:0;z-index:8;overflow:hidden;pointer-events:none;display:none;">
+        <img id="acc-img" alt="" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;">
+      </div>
     </div>
   </div>
 
@@ -95,10 +100,6 @@
       DELETE: "left-keys/Delete.png",
       BACKQUOTE: "left-keys/BackQuote.png",
       SLASH: "left-keys/Slash.png",
-      UP: "right-keys/UpArrow.png",
-      DOWN: "right-keys/DownArrow.png",
-      LEFT: "right-keys/LeftArrow.png",
-      RIGHT: "right-keys/RightArrow.png"
     };
 
     const catIdle = document.getElementById("l-cat-idle");
@@ -164,6 +165,13 @@
 
     function keyDown(rawKey) {
       const k = String(rawKey || "").toUpperCase();
+      if (["UP","DOWN","LEFT","RIGHT"].includes(k)) {
+        pawImg.style.opacity = "0";
+        kCanvas.style.opacity = "0";
+        catIdle.style.opacity = "0";
+        catActive.style.opacity = "1";
+        return;
+      }
       const rel = KEY_TO_FILE[k];
       if (!rel) return;
       const src = "/sprites/" + rel;
@@ -207,10 +215,38 @@
     socket.on("connect", () => {
       if (room) socket.emit("join_room", room);
     });
-    socket.on("config_update", (cfg) => {
-      if (cfg && cfg.color) clickColor = cfg.color;
-      if (cfg && cfg.customBg !== undefined) applyCustomBg(cfg.customBg);
-    });
+    function applyFullCfg(cfg) {
+      if (!cfg) return;
+      if (cfg.color) clickColor = cfg.color;
+      if (cfg.customBg !== undefined) applyCustomBg(cfg.customBg);
+      if (cfg.customSkin !== undefined) {
+        catIdle.src = cfg.customSkin || "/sprites/cover.png";
+        catActive.src = cfg.customSkin || "/sprites/catActive.png";
+      }
+      const kbEl = document.getElementById("l-custom-kb");
+      if (cfg.customKb !== undefined && kbEl) {
+        if (cfg.customKb) { kbEl.src = cfg.customKb; kbEl.style.display = "block"; }
+        else { kbEl.style.display = "none"; kbEl.removeAttribute("src"); }
+      }
+      const msEl = document.getElementById("l-custom-mouse");
+      if (cfg.customMouse !== undefined && msEl) {
+        if (cfg.customMouse) { msEl.src = cfg.customMouse; msEl.style.display = "block"; }
+        else { msEl.style.display = "none"; msEl.removeAttribute("src"); }
+      }
+      const accWrap = document.getElementById("acc-wrap");
+      const accImg = document.getElementById("acc-img");
+      if (cfg.acc !== undefined && accWrap && accImg) {
+        if (cfg.acc && cfg.acc.dataUrl) {
+          accImg.src = cfg.acc.dataUrl;
+          accImg.style.transform = `translate(-50%, -50%) translate(${cfg.acc.x || 0}px, ${cfg.acc.y || 0}px) scale(${cfg.acc.scale || 1})`;
+          accWrap.style.display = "block";
+        } else {
+          accWrap.style.display = "none";
+          accImg.removeAttribute("src");
+        }
+      }
+    }
+    socket.on("config_update", applyFullCfg);
     socket.on("key_down", (p) => p && keyDown(p.key));
     socket.on("key_up", () => keyUp());
     socket.on("mouse_down", (p) => p && mouseDown(p.button));

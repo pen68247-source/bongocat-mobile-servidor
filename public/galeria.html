@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galeria BongoCat Mobile — Teclados, Mouses e Roupas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f8fafc; color: #0f172a; min-height: 100vh; padding-bottom: 40px;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+    border-bottom: 1px solid #e2e8f0;
+    padding: 14px 16px;
+  }
+  .topbar-inner { max-width: 720px; margin: 0 auto; }
+  .brand { font-size: 20px; font-weight: 900; color: #0f172a; letter-spacing: -0.02em; }
+  .brand span { color: #0ea5e9; }
+  .sub { font-size: 13.5px; color: #64748b; margin-top: 3px; }
+  .tabs {
+    display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 6px;
+    max-width: 720px; margin: 0 auto; scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto; border: 1.5px solid #e2e8f0; background: #ffffff;
+    color: #334155; font-size: 14px; font-weight: 700;
+    padding: 9px 15px; border-radius: 99px; cursor: pointer;
+    transition: all 0.14s;
+  }
+  .tab.active {
+    background: #0ea5e9; border-color: #0ea5e9; color: #ffffff;
+    box-shadow: 0 4px 12px rgba(14,165,233,0.28);
+  }
+  .grid {
+    max-width: 720px; margin: 10px auto 0; padding: 0 16px;
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+  }
+  @media (min-width: 580px) {
+    .grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  }
+  .item {
+    background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 18px;
+    padding: 14px; display: flex; flex-direction: column; align-items: center;
+    gap: 10px; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+  }
+  .thumb {
+    width: 100%; aspect-ratio: 1 / 1; border-radius: 13px;
+    background:
+      linear-gradient(45deg, #f1f5f9 25%, transparent 25%),
+      linear-gradient(-45deg, #f1f5f9 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #f1f5f9 75%),
+      linear-gradient(-45deg, transparent 75%, #f1f5f9 75%);
+    background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    border: 1px solid #e2e8f0;
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .item-name { font-size: 14.5px; font-weight: 800; color: #0f172a; }
+  .item-cat { font-size: 12px; font-weight: 600; color: #64748b; }
+  .dl-btn {
+    width: 100%; border: none; background: #0f172a; color: #ffffff;
+    font-size: 13.5px; font-weight: 800; padding: 10px 12px;
+    border-radius: 12px; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .dl-btn:hover { background: #0ea5e9; }
+  .dl-btn:active { transform: scale(0.97); }
+  .note {
+    max-width: 720px; margin: 22px auto 0; padding: 0 16px;
+    font-size: 12.5px; color: #64748b; text-align: center; line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">BongoCat <span>Galeria</span></div>
+      <div class="sub">Toque em <strong>Baixar PNG</strong> e encaixe direto no seu BongoCat Mobile.</div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-cat="todos">Todos</button>
+    <button class="tab" data-cat="chapeus">Chapéus</button>
+    <button class="tab" data-cat="oculos">Óculos</button>
+    <button class="tab" data-cat="roupas">Roupas & Extras</button>
+    <button class="tab" data-cat="teclados">Teclados</button>
+    <button class="tab" data-cat="mouses">Mouses</button>
+  </nav>
+
+  <main class="grid" id="grid"></main>
+
+  <p class="note">
+    Itens visuais licenciados sob MIT / CC-BY (Twemoji e base original BongoCat).<br>
+    Depois de baixar, volte no <strong>BongoCat Mobile</strong> e use o botão de <strong>Roupa</strong> ou <strong>Trocar Teclado / Mouse</strong>.
+  </p>
+
+<script>
+  const TW = (code) => `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/${code}.png`;
+  const ITEMS = [
+    // Chapéus
+    { name: "Boné Azul", cat: "chapeus", catLabel: "Chapéu", url: TW("1f9e2"), file: "bone-azul.png" },
+    { name: "Cartola", cat: "chapeus", catLabel: "Chapéu", url: TW("1f3a9"), file: "cartola.png" },
+    { name: "Coroa", cat: "chapeus", catLabel: "Chapéu", url: TW("1f451"), file: "coroa.png" },
+    { name: "Chapéu de Formatura", cat: "chapeus", catLabel: "Chapéu", url: TW("1f393"), file: "chapeu-formatura.png" },
+    { name: "Chapéu de Palha", cat: "chapeus", catLabel: "Chapéu", url: TW("1f452"), file: "chapeu-palha.png" },
+    { name: "Capacete", cat: "chapeus", catLabel: "Chapéu", url: TW("1fa96"), file: "capacete.png" },
+    // Óculos
+    { name: "Óculos Escuros", cat: "oculos", catLabel: "Óculos", url: TW("1f576"), file: "oculos-escuros.png" },
+    { name: "Óculos Redondo", cat: "oculos", catLabel: "Óculos", url: TW("1f453"), file: "oculos-grau.png" },
+    { name: "Óculos de Mergulho", cat: "oculos", catLabel: "Óculos", url: TW("1f93f"), file: "oculos-mergulho.png" },
+    // Roupas & Extras
+    { name: "Camiseta", cat: "roupas", catLabel: "Roupa", url: TW("1f455"), file: "camiseta.png" },
+    { name: "Moletom / Casaco", cat: "roupas", catLabel: "Roupa", url: TW("1f9e5"), file: "casaco.png" },
+    { name: "Cachecol", cat: "roupas", catLabel: "Roupa", url: TW("1f9e3"), file: "cachecol.png" },
+    { name: "Gravata", cat: "roupas", catLabel: "Roupa", url: TW("1f454"), file: "gravata.png" },
+    { name: "Laço Vermelho", cat: "roupas", catLabel: "Acessório", url: TW("1f380"), file: "laco.png" },
+    { name: "Asa Branca", cat: "roupas", catLabel: "Acessório", url: TW("1fabd"), file: "asa.png" },
+    { name: "Fone Gamer", cat: "roupas", catLabel: "Acessório", url: TW("1f3a7"), file: "fone-gamer.png" },
+    { name: "Estrela", cat: "roupas", catLabel: "Extra", url: TW("2b50"), file: "estrela.png" },
+    // Teclados
+    { name: "Teclado Clássico", cat: "teclados", catLabel: "Teclado", url: TW("2328"), file: "teclado-classico.png" },
+    { name: "Base Mesa Original", cat: "teclados", catLabel: "Template Bongo", url: "/sprites/background.png", file: "base-teclado-bongo.png" },
+    // Mouses
+    { name: "Mouse Clássico", cat: "mouses", catLabel: "Mouse", url: TW("1f5b1"), file: "mouse-classico.png" },
+    { name: "Base Bongo Completo", cat: "mouses", catLabel: "Template Bongo", url: "/sprites/cover.png", file: "base-bongo-completo.png" }
+  ];
+
+  async function downloadItem(url, filename) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) {
+      window.open(url, "_blank");
+    }
+  }
+
+  function render(cat) {
+    const grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    const list = cat === "todos" ? ITEMS : ITEMS.filter(i => i.cat === cat);
+    list.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "item";
+      card.innerHTML = `
+        <div class="thumb"><img src="${item.url}" alt="${item.name}" loading="lazy"></div>
+        <div>
+          <div class="item-name">${item.name}</div>
+          <div class="item-cat">${item.catLabel}</div>
+        </div>
+        <button class="dl-btn" type="button">⬇ Baixar PNG</button>
+      `;
+      card.querySelector(".dl-btn").onclick = () => downloadItem(item.url, item.file);
+      grid.appendChild(card);
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      render(btn.dataset.cat);
+    };
+  });
+
+  // Open tab from URL hash if present (e.g. #teclados or #chapeus)
+  const h = (window.location.hash || "").replace("#", "").toLowerCase();
+  const valid = ["todos", "chapeus", "oculos", "roupas", "teclados", "mouses"];
+  const startCat = valid.includes(h) ? h : "todos";
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.cat === startCat));
+  render(startCat);
+</script>
+</body>
+</html>
