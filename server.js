@@ -6,7 +6,8 @@ const { Server } = require("socket.io");
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: "*", methods: ["GET", "POST"] }
+  cors: { origin: "*", methods: ["GET", "POST"] },
+  maxHttpBufferSize: 10e6
 });
 
 // Configurações em memória por sala (código de 6 letras)
@@ -24,6 +25,10 @@ app.get("/", (_req, res) => {
 
 app.get("/health", (_req, res) => {
   res.status(200).send("OK");
+});
+
+app.get("/galeria", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "galeria.html"));
 });
 
 app.get("/overlay/:code", (_req, res) => {
@@ -59,7 +64,11 @@ io.on("connection", (socket) => {
     const prev = roomConfigs.get(room) || {};
     const next = {
       color: typeof payload.color === "string" ? payload.color : (prev.color || "#0ea5e9"),
-      customBg: payload.customBg === undefined ? prev.customBg : payload.customBg
+      customBg: payload.customBg === undefined ? prev.customBg : payload.customBg,
+      customSkin: payload.customSkin === undefined ? prev.customSkin : payload.customSkin,
+      customKb: payload.customKb === undefined ? prev.customKb : payload.customKb,
+      customMouse: payload.customMouse === undefined ? prev.customMouse : payload.customMouse,
+      acc: payload.acc === undefined ? prev.acc : payload.acc
     };
     roomConfigs.set(room, next);
     io.to(room).emit("config_update", next);
