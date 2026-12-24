@@ -10,10 +10,18 @@ const io = new Server(server, {
   maxHttpBufferSize: 10e6
 });
 
+app.use(express.json({ limit: "2mb" }));
+app.use(express.static(path.join(__dirname, "public")));
+
 // Configurações em memória por sala (código de 6 letras)
 const roomConfigs = new Map();
 
-app.use(express.static(path.join(__dirname, "public")));
+function cleanCode(raw) {
+  return String(raw || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 12);
+}
 
 app.get("/", (_req, res) => {
   res.json({
@@ -35,12 +43,24 @@ app.get("/overlay/:code", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "overlay.html"));
 });
 
-function cleanCode(raw) {
-  return String(raw || "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 12);
-}
+// Endpoint HTTP leve para o BongoKeyService (Android) enviar teclas em segundo plano
+// mesmo quando o app está minimizado ou dentro do PRISM Live Studio!
+app.post("/api/event", (req, res) => {
+  const { room, type, key, button } = req.body || {};
+  const clean = cleanCode(room);
+  if (!clean) return res.status(400).json({ ok: false, error: "room_missing" });
+
+  if (type === "key_down" && key) {
+    io.to(clean).emit("key_down", { key: String(key) });
+  } else if (type === "key_up") {
+    io.to(clean).emit("key_up", { key: String(key || "") });
+  } else if (type === "mouse_down" && button) {
+    io.to(clean).emit("mouse_down", { button: String(button) });
+  } else if (type === "mouse_up") {
+    io.to(clean).emit("mouse_up", { button: String(button || "") });
+  }
+  res.json({ ok: true });
+});
 
 io.on("connection", (socket) => {
   let joinedRoom = null;
